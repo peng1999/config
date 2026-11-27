@@ -7,16 +7,23 @@
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { nixpkgs, home-manager, ... }:
+    { nixpkgs, home-manager, rex, ... }:
     {
       packages.x86_64-linux.home-manager = home-manager.packages.x86_64-linux.home-manager;
 
       homeConfigurations."root@in1" = home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        modules = [ ./home.nix ];
+        modules = [
+          rex.homeManagerModules.default
+          ./home.nix
+        ];
       };
     };
 }
