@@ -12,7 +12,7 @@ nix --extra-experimental-features 'nix-command flakes' \
 需要应用配置时，用锁文件中的 Home Manager 运行 `switch`。
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' run \
+NIX_CONFIG='extra-experimental-features = nix-command flakes' nix run \
   './nix#home-manager' -- switch --flake './nix#root@in1'
 ```
 
