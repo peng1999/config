@@ -4,6 +4,16 @@ let
   singBox = lib.getExe pkgs.sing-box;
   passwordFile = config.sops.secrets.anytls_password.path;
   baseConfig = (pkgs.formats.json { }).generate "sing-box-anytls-base.json" {
+    dns = {
+      servers = [
+        {
+          type = "https";
+          tag = "cloudflare";
+          server = "1.1.1.1";
+        }
+      ];
+      strategy = "ipv4_only";
+    };
     inbounds = [
       {
         type = "anytls";

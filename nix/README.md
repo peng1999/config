@@ -28,7 +28,7 @@ rex -S ssh://root@in1.zyk999.top ls
 
 ## sing-box AnyTLS
 
-`anytls.nix` 定义 `in1.zyk999.top:443` 的 TCP 入站，出站为 `direct`。使用 sing-box 客户端时，TLS `server_name` 填 `in1.zyk999.top`，保持 `insecure = false`，并将下面命令的输出填入 `tls.certificate_public_key_sha256`。
+`anytls.nix` 定义 `in1.zyk999.top:443` 的 TCP 入站，出站为 `direct`，域名通过 Cloudflare DoH 解析 IPv4。使用 sing-box 客户端时，TLS `server_name` 填 `in1.zyk999.top`，保持 `insecure = false`，并将下面命令的输出填入 `tls.certificate_public_key_sha256`。
 
 ```sh
 openssl x509 -in nix/certs/in1-anytls.pem -pubkey -noout \
