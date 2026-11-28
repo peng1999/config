@@ -1,26 +1,31 @@
 # Home Manager
 
-此目录是 `in1.zyk999.top` 上 `root` 账户的独立 Home Manager flake。Nixpkgs 和 Home Manager 使用配套的 26.05 分支，Rex 使用官方 snapshot flake。依赖版本由 `flake.lock` 固定。
+此目录是 `in1.zyk999.top` 上 `root` 账户的独立 Home Manager flake。依赖版本由 `flake.lock` 固定。Home Manager 的默认配置目录指向 `/root/.dotfiles/nix`。
 
-把仓库放到服务器后，在仓库根目录以 `root` 运行以下命令构建配置。
-
-```sh
-nix --extra-experimental-features 'nix-command flakes' \
-  build --no-link './nix#homeConfigurations."root@in1".activationPackage'
-```
-
-需要应用配置时，用锁文件中的 Home Manager 运行 `switch`。
+在服务器上更新部署只需运行：
 
 ```sh
-NIX_CONFIG='extra-experimental-features = nix-command flakes' nix run \
-  './nix#home-manager' -- switch --flake './nix#root@in1'
+cd /root/.dotfiles
+git pull --ff-only
+home-manager switch
 ```
 
-更新依赖时，先运行 `nix --extra-experimental-features 'nix-command flakes' flake update --flake ./nix`，再重新构建并提交锁文件。保持 `home.stateVersion` 为首次使用的版本。
+查看历史版本用 `home-manager generations`，回到上一代用 `home-manager switch --rollback`。回滚会恢复该代锁定的软件包、服务定义和加密配置。
+
+新机器首次启动时，先安装 Nix，并将这台机器的 age 私钥安装到 `/root/.config/sops/age/keys.txt`，权限为 `0600`。该私钥对应的公钥须列在 `.sops.yaml` 中。克隆到 `/root/.dotfiles` 后运行一次：
+
+```sh
+cd /root/.dotfiles
+loginctl enable-linger root
+NIX_CONFIG='extra-experimental-features = nix-command flakes' \
+  nix run './nix#home-manager' -- switch --flake './nix#root'
+```
+
+Caddy 首次用 TCP 80 完成 HTTP-01。证书签出后，systemd 会重试并启动 AnyTLS。
 
 ## Rex Server
 
-Rex 由 `root` 的 systemd 用户服务运行，通过已有的 SSH 连接访问。首次部署时执行 `loginctl enable-linger root`，让服务开机启动并在登出后保持运行。可在 Rex 客户端添加 `ssh://root@in1.zyk999.top`，或运行以下命令列出会话。
+Rex 由 `root` 的 systemd 用户服务运行。客户端可以添加 `ssh://root@in1.zyk999.top`，或运行：
 
 ```sh
 rex -S ssh://root@in1.zyk999.top ls
@@ -28,14 +33,25 @@ rex -S ssh://root@in1.zyk999.top ls
 
 ## sing-box AnyTLS
 
-`in1.zyk999.top:443` 提供 AnyTLS，客户端使用系统信任链验证 Let’s Encrypt 证书。升级旧客户端配置时，移除 `tls.certificate_public_key_sha256`，保留域名、端口和密码。
+`in1.zyk999.top:443` 提供 AnyTLS。客户端使用系统信任链验证 Let’s Encrypt 证书，旧配置可移除 `tls.certificate_public_key_sha256`。Caddy 在本机签发和续期证书。
 
-Caddy 仅负责证书，使用 TCP 80 完成 HTTP-01 并自动续期。首次部署时先运行上面的 Home Manager `switch`，等 `caddy-anytls.service` 写出域名证书。AnyTLS 在本机配置文件就绪后启动。
+Python 项目 `singbox-config` 是配置策略的来源。此仓库中的 `secrets/in1-anytls.enc.json` 是已发布的 SOPS 加密快照。Home Manager 通过 sops-nix 解密，服务以 `0400` 的运行时文件读取配置。
 
-把配置 API 已有的 `API_SECRET` 原样写入 `/root/.config/sing-box-anytls/api-secret`，文件权限为 `0600`，末尾不加换行。更新时，在服务器拉取仓库后运行：
+策略或密码变化时，先发布新的 Python API，再在持有 API 凭据的管理机器上生成新的加密快照。以下命令从此仓库根目录执行，`API_SECRET_FILE` 指向保存现有 `API_SECRET` 的文件，文件内容末尾无需换行。
 
 ```sh
-./nix/deploy-anytls.sh
+cd nix
+set -o pipefail
+certificate=/root/.local/state/caddy-anytls/certificates/acme-v02.api.letsencrypt.org-directory/in1.zyk999.top/in1.zyk999.top
+snapshot=$(mktemp)
+curl --fail --silent --show-error --get --data-urlencode "secret@${API_SECRET_FILE:?}" \
+  https://singbox.pg999w.cn/v1/singbox/configs/proxy \
+  | jq -ce --arg cert "$certificate" \
+      '(.inbounds[] | select(.tag == "anytls-in").tls) +=
+        {certificate_path: ($cert + ".crt"), key_path: ($cert + ".key")}' \
+  | sops --config .sops.yaml encrypt --filename-override secrets/in1-anytls.enc.json \
+      --input-type binary --output-type json > "$snapshot" \
+  && mv "$snapshot" secrets/in1-anytls.enc.json
 ```
 
-脚本在构建后从 `https://singbox.pg999w.cn/v1/singbox/configs/proxy` 拉取一次配置，填入本地证书路径，并用锁定的 sing-box 版本校验。应用后的配置保存在 `/root/.local/state/sing-box-anytls/config.json`，供服务重启时直接读取。轮换密码时，在 pgw-4 的 `singbox-config/secret.py` 修改 `ANYTLS_PROXY_PASSWORD`，重启配置 API，再在 in1 运行部署脚本。
+提交并推送密文后，在 in1 用上面的两条部署命令应用。
