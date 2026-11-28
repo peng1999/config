@@ -1,5 +1,0 @@
-creation_rules:
-  - path_regex: ^secrets/in1\.yaml$
-    age: >-
-      age1kchs55gxdwcaxyt2ateegxunug8k2sjdrkld0r264anj2r4srglqjw04n3,
-      age12n7p5yn6swhdwy4nepzsvtwu2yyw4cafvk7xpyq4cepezzwrnd6qhr92v2

@@ -28,28 +28,14 @@ rex -S ssh://root@in1.zyk999.top ls
 
 ## sing-box AnyTLS
 
-`anytls.nix` 定义 `in1.zyk999.top:443` 的 TCP 入站，出站为 `direct`，域名通过 Cloudflare DoH 解析 IPv4。使用 sing-box 客户端时，TLS `server_name` 填 `in1.zyk999.top`，保持 `insecure = false`，并将下面命令的输出填入 `tls.certificate_public_key_sha256`。
+`in1.zyk999.top:443` 提供 AnyTLS，客户端使用系统信任链验证 Let’s Encrypt 证书。升级旧客户端配置时，移除 `tls.certificate_public_key_sha256`，保留域名、端口和密码。
+
+Caddy 仅负责证书，使用 TCP 80 完成 HTTP-01 并自动续期。首次部署时先运行上面的 Home Manager `switch`，等 `caddy-anytls.service` 写出域名证书。AnyTLS 在本机配置文件就绪后启动。
+
+把配置 API 已有的 `API_SECRET` 原样写入 `/root/.config/sing-box-anytls/api-secret`，文件权限为 `0600`，末尾不加换行。更新时，在服务器拉取仓库后运行：
 
 ```sh
-openssl x509 -in nix/certs/in1-anytls.pem -pubkey -noout \
-  | openssl pkey -pubin -outform der \
-  | openssl dgst -sha256 -binary | openssl enc -base64
+./nix/deploy-anytls.sh
 ```
 
-`nix/secrets/in1.yaml` 保存 SOPS 加密的 AnyTLS 密码和 TLS 私钥。`nix/.sops.yaml` 列出管理端和服务器两个 age 公钥。两台机器各自保管权限为 `0600` 的 `~/.config/sops/age/keys.txt`，并将私钥备份到安全位置。
-
-在 Mac 上可以把当前 AnyTLS 密码直接复制到剪贴板。
-
-```sh
-SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
-  sops decrypt --output-type json nix/secrets/in1.yaml \
-  | jq -j '.anytls_password' | pbcopy
-```
-
-轮换密码时，从仓库根目录执行 `cd nix`，然后运行以下命令。在编辑器中只修改 `anytls_password` 并保存。提交加密后的 `secrets/in1.yaml`，让服务器拉取并执行上面的 Home Manager `switch`。
-
-```sh
-SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" sops edit secrets/in1.yaml
-```
-
-应用后在服务器上执行 `systemctl --user restart sops-nix.service`，再执行 `systemctl --user restart sing-box-anytls.service`。服务启动前会把解密后的密码填入运行目录中的 JSON，并用同一个 sing-box 二进制执行 `check`。更换证书公钥时，一并更新加密的私钥和客户端指纹。
+脚本在构建后从 `https://singbox.pg999w.cn/v1/singbox/configs/proxy` 拉取一次配置，填入本地证书路径，并用锁定的 sing-box 版本校验。应用后的配置保存在 `/root/.local/state/sing-box-anytls/config.json`，供服务重启时直接读取。密码更新在 pgw-4 的 `singbox-config/secret.py` 修改 `ANYTLS_PROXY_PASSWORD`，然后重新运行部署脚本。

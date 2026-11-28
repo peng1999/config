@@ -11,10 +11,6 @@
       url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    sops-nix = {
-      url = "github:Mic92/sops-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs =
@@ -22,17 +18,18 @@
       nixpkgs,
       home-manager,
       rex,
-      sops-nix,
       ...
     }:
     {
-      packages.x86_64-linux.home-manager = home-manager.packages.x86_64-linux.home-manager;
+      packages.x86_64-linux = {
+        inherit (home-manager.packages.x86_64-linux) home-manager;
+        inherit (nixpkgs.legacyPackages.x86_64-linux) sing-box;
+      };
 
       homeConfigurations."root@in1" = home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         modules = [
           rex.homeManagerModules.default
-          sops-nix.homeManagerModules.sops
           ./home.nix
           ./anytls.nix
         ];

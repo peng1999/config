@@ -1,0 +1,19 @@
+{
+  "admin": {"disabled": true},
+  "storage": {"module": "file_system", "root": "/root/.local/state/caddy-anytls"},
+  "apps": {
+    "tls": {
+      "certificates": {"automate": ["in1.zyk999.top"]},
+      "automation": {
+        "policies": [{
+          "subjects": ["in1.zyk999.top"],
+          "issuers": [{
+            "module": "acme",
+            "ca": "https://acme-v02.api.letsencrypt.org/directory",
+            "challenges": {"tls-alpn": {"disabled": true}}
+          }]
+        }]
+      }
+    }
+  }
+}
