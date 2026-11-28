@@ -38,4 +38,4 @@ Caddy 仅负责证书，使用 TCP 80 完成 HTTP-01 并自动续期。首次部
 ./nix/deploy-anytls.sh
 ```
 
-脚本在构建后从 `https://singbox.pg999w.cn/v1/singbox/configs/proxy` 拉取一次配置，填入本地证书路径，并用锁定的 sing-box 版本校验。应用后的配置保存在 `/root/.local/state/sing-box-anytls/config.json`，供服务重启时直接读取。密码更新在 pgw-4 的 `singbox-config/secret.py` 修改 `ANYTLS_PROXY_PASSWORD`，然后重新运行部署脚本。
+脚本在构建后从 `https://singbox.pg999w.cn/v1/singbox/configs/proxy` 拉取一次配置，填入本地证书路径，并用锁定的 sing-box 版本校验。应用后的配置保存在 `/root/.local/state/sing-box-anytls/config.json`，供服务重启时直接读取。轮换密码时，在 pgw-4 的 `singbox-config/secret.py` 修改 `ANYTLS_PROXY_PASSWORD`，重启配置 API，再在 in1 运行部署脚本。
